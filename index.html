@@ -449,6 +449,9 @@ setInterval(()=>{if(!document.hidden)syncNow()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
 window.__syncReady=true;
 if(SY.code&&SY.st.init)syncNow();
+// 링크로 자동 연결: 주소 뒤에 #sync=접속코드 를 붙여 열면 연결 시도(확인창은 그대로 뜸). 주소창에서는 바로 지움
+{const m=location.hash.match(/[#&]sync=([A-Za-z0-9_-]{12,})/);
+ if(m){history.replaceState(null,'',location.pathname+location.search);if(SYOK&&!(SY.code&&SY.st.init))setTimeout(()=>syConnect(m[1]),400)}}
 
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
