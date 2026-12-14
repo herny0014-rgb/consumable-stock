@@ -19,7 +19,7 @@
 
 ## 규칙
 - 한국어 UI. 모바일 우선(터치 영역 크게, 입력창 font-size 16px 이상).
-- 외부 라이브러리/서버 없음. 데이터는 기기 내부 저장이므로 백업(JSON)·CSV 내보내기 유지.
+- 외부 라이브러리/서버 없음(공용 저장은 Firestore **REST를 fetch로 직접 호출**, SDK 미사용). 공용 저장 구조·주의는 `종합이력.md` 8-2번. 데이터는 기기 내부 저장이므로 백업(JSON)·CSV 내보내기 유지.
 - 구조 변경 시 기존 `localStorage` 데이터와 호환되게. 일회성 변환은 플래그 키로 한 번만 실행.
 - 현재고는 마이너스 불가(출고 차단). 사용내역 탭은 기본적으로 출고만 표시.
 - DRM 파일은 우회하지 말고, 사용자에게 DRM 해제본(xlsx/csv) 요청.
@@ -33,6 +33,7 @@
 
 ## 배포
 - GitHub Pages(main 브랜치 루트, 공개 저장소). 회사망에서는 GitHub가 차단됨 → 집에서 업로드.
+- **배포 완료**: https://herny0014-rgb.github.io/consumable-stock/ (저장소 herny0014-rgb/consumable-stock). 재배포 절차·주의(noreply 이메일)는 `종합이력.md` 8번.
 - 업로드 대상: `index.html, data.js, manifest.json, sw.js, icon.svg`(+`README.md`, `CLAUDE.md`). 엑셀/txt/.git은 제외.
 - 전역 설치됨: `playwright`(npm -g), GitHub CLI `gh`(로그인은 `gh auth login` 필요).
 

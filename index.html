@@ -69,7 +69,8 @@ label{display:block;font-size:12px;color:#6b7280;margin:10px 0 3px}
 const $=s=>document.querySelector(s);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
 let items=load('items',[]), logs=load('logs',[]);
-const save=()=>{localStorage.setItem('items',JSON.stringify(items));localStorage.setItem('logs',JSON.stringify(logs))};
+const saveLocal=()=>{localStorage.setItem('items',JSON.stringify(items));localStorage.setItem('logs',JSON.stringify(logs))};
+const save=()=>{saveLocal();if(window.__syncReady)syncSoon()};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const now=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fullName=l=>{const it=items.find(x=>x.id===l.itemId);return l.name+(it&&it.spec?', '+it.spec:'')};
@@ -160,7 +161,7 @@ function render(){
     m.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px;color:#6b7280"><span>${showIn?'입고+출고':'사용내역'} ${list.length}건</span><button id="tgl" style="border:1px solid #d1d5db;background:#fff;border-radius:14px;padding:5px 12px;font-size:12px">${showIn?'입고 숨기기':'입고도 보기'}</button></div>`+(list.length?list.map(l=>`<div class="card logc" data-lid="${l.id}"><div class="tx"><span style="word-break:break-word;padding-right:8px">${esc(fullName(l))}</span><span class="${l.type==='in'?'in':'out'}">${l.type==='in'?'+':'−'}${l.qty}</span></div>
       <div class="sub" style="font-size:12px;color:#6b7280">${l.date}${l.memo?' · '+esc(l.memo):''}</div></div>`).join(''):'<div class="empty">내역이 없습니다.</div>');
   }else{
-    m.innerHTML=`<div class="card"><label style="margin-top:0">📥 목록 가져오기 (txt) → 가져올 탭</label><select id="impz" style="width:100%;padding:11px;border:1px solid #d1d5db;border-radius:10px;font-size:16px"><option value="yard">영내</option><option value="berth7">7선석</option><option value="both">2개 탭 모두 (동일 목록)</option></select><button class="btn gray" id="imp">txt 파일 선택</button><input type="file" id="impf" accept=".txt,.tsv,.csv" hidden></div>
+    m.innerHTML=syCard()+`<div class="card"><label style="margin-top:0">📥 목록 가져오기 (txt) → 가져올 탭</label><select id="impz" style="width:100%;padding:11px;border:1px solid #d1d5db;border-radius:10px;font-size:16px"><option value="yard">영내</option><option value="berth7">7선석</option><option value="both">2개 탭 모두 (동일 목록)</option></select><button class="btn gray" id="imp">txt 파일 선택</button><input type="file" id="impf" accept=".txt,.tsv,.csv" hidden></div>
     <div class="card"><label style="margin-top:0">샘플 사용내역 (정비 작업 기준, 2025-05 ~ 2026-11)</label><button class="btn gray" id="smk" style="margin-top:6px">📅 샘플 내역 생성</button><button class="btn out" id="sdel">🗑 샘플 내역 삭제</button></div>
     <div class="card"><button class="btn gray" id="neg" style="margin:0">🔎 마이너스 재고 점검 / 0으로 보정</button></div>
     <div class="card"><button class="btn" id="csv" style="margin:0">📤 재고 엑셀(CSV) 내보내기</button></div>
@@ -168,8 +169,8 @@ function render(){
     <div class="card"><button class="btn gray" id="bk" style="margin:0">💾 백업 파일 저장</button>
     <button class="btn gray" id="rs">📥 백업 불러오기</button><input type="file" id="file" accept=".json" hidden></div>
     <div class="card"><button class="btn out" id="clr" style="margin:0">전체 데이터 삭제</button></div>
-    <p class="empty" style="padding:10px">데이터는 이 기기 브라우저에만 저장됩니다.<br>정기적으로 백업하세요.</p>`;
-    $('#impz').value=zone;
+    <p class="empty" style="padding:10px">공용 저장을 연결하지 않으면 데이터는 이 기기 브라우저에만 저장됩니다.<br>정기적으로 백업하세요.</p>`;
+    $('#impz').value=zone;syBind();
     $('#imp').onclick=()=>$('#impf').click();
     $('#impf').onchange=async e=>{
       const sel=$('#impz').value, zs=sel==='both'?['yard','berth7']:[sel], rows=parseList(await e.target.files[0].text());
@@ -214,7 +215,7 @@ function render(){
     $('#bk').onclick=()=>dl('자재백업.json',JSON.stringify({items,logs}),'application/json');
     $('#rs').onclick=()=>$('#file').click();
     $('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!confirm('현재 데이터를 백업 내용으로 교체할까요?'))return;items=d.items||[];logs=d.logs||[];save();render()}catch{alert('올바른 백업 파일이 아닙니다.')}};
-    $('#clr').onclick=()=>{if(confirm('모든 데이터를 삭제할까요?')&&confirm('정말 삭제합니다. 되돌릴 수 없습니다.')){items=[];logs=[];save();render()}};
+    $('#clr').onclick=()=>{if(confirm('모든 데이터를 삭제할까요?'+(SY.code?'\n※ 공용 저장이 연결되어 있어 다른 사람들 화면에서도 모두 삭제됩니다.':''))&&confirm('정말 삭제합니다. 되돌릴 수 없습니다.')){items=[];logs=[];save();render()}};
   }
 }
 function parseList(t){
@@ -312,6 +313,143 @@ $('#fab').onclick=()=>editForm();
 $('#q').oninput=render;
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));render()});
 document.querySelectorAll('#zones button').forEach(b=>b.onclick=()=>{zone=b.dataset.z;document.querySelectorAll('#zones button').forEach(x=>x.classList.toggle('on',x===b));render()});
+// ===== 공용 저장 (Firebase Firestore REST API, 라이브러리 없음) =====
+// 구조: stores/{접속코드}/items/{id}, stores/{접속코드}/logs/{id}. 접속코드는 이 기기에만 저장(코드에 넣지 않음).
+// 수량은 '증감분(increment)'으로 보내서 여러 명이 동시에 입출고해도 서로 덮어쓰지 않음. 삭제는 deleted:true 표시.
+// 샘플 내역(sample)은 동기화하지 않음. 변경분만 가져옴(updated 서버시각 기준).
+const FB={projectId:'consignment-b5995',apiKey:'AIzaSyBC_5KcGYdMzZluo_awLtPNPkDYd2txKiY',host:'https://firestore.googleapis.com'};
+const SYOK=!/^FILL_/.test(FB.projectId);
+const syEmpty=()=>({items:{},logs:{},last:{items:0,logs:0},init:false});
+const SY={code:localStorage.getItem('syncCode')||'',st:load('syncState',null)||syEmpty(),busy:false,dirty:false,msg:'',t:null};
+if(!SY.st.last||typeof SY.st.last!=='object')SY.st=syEmpty();
+const syPersist=()=>localStorage.setItem('syncState',JSON.stringify(SY.st));
+const syBase=()=>`${FB.host}/v1/projects/${FB.projectId}/databases/(default)/documents`;
+const syName=(col,id)=>`projects/${FB.projectId}/databases/(default)/documents/stores/${SY.code}/${col}/${id}`;
+const syPost=async(url,body)=>{
+  const r=await fetch(url+'?key='+encodeURIComponent(FB.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,100));
+  return r.json();
+};
+const enc=v=>typeof v==='number'?{doubleValue:v}:typeof v==='boolean'?{booleanValue:v}:{stringValue:String(v??'')};
+const dec=v=>!v?undefined:v.stringValue!==undefined?v.stringValue:v.doubleValue!==undefined?+v.doubleValue:v.integerValue!==undefined?+v.integerValue:v.booleanValue!==undefined?v.booleanValue:v.timestampValue;
+const IF=['zone','code','name','spec','cat','unit','min','loc'],LF=['zone','itemId','name','type','qty','memo','date'];
+const isig=i=>JSON.stringify(IF.map(k=>i[k]??''));
+const lsig=l=>JSON.stringify(LF.map(k=>l[k]??''));
+const flds=(o,K)=>{const f={};K.forEach(k=>{f[k]=enc(k==='min'||k==='qty'?(+o[k]||0):o[k])});f.deleted=enc(false);return f};
+const srvT={fieldPath:'updated',setToServerValue:'REQUEST_TIME'};
+const wItem=(i,dq)=>({update:{name:syName('items',i.id),fields:flds(i,IF)},updateMask:{fieldPaths:[...IF,'deleted']},updateTransforms:[srvT,{fieldPath:'qty',increment:{doubleValue:dq}}]});
+const wLog=l=>({update:{name:syName('logs',l.id),fields:flds(l,LF)},updateMask:{fieldPaths:[...LF,'deleted']},updateTransforms:[srvT]});
+const wDel=(col,id)=>({update:{name:syName(col,id),fields:{deleted:enc(true)}},updateMask:{fieldPaths:['deleted']},updateTransforms:[srvT]});
+const r3=x=>Math.round(x*1000)/1000;
+
+async function syPush(){
+  const W=[],A=[],im=new Set(items.map(i=>i.id)),lm=new Map(logs.filter(l=>!l.sample).map(l=>[l.id,l]));
+  items.forEach(i=>{
+    const o=SY.st.items[i.id],s=isig(i),q=i.qty,dq=r3(q-(o?o.q:0));
+    if(!o||o.s!==s||dq){W.push(wItem(i,dq));A.push(()=>{SY.st.items[i.id]={s,q}})}
+  });
+  Object.keys(SY.st.items).forEach(id=>{if(!im.has(id)){W.push(wDel('items',id));A.push(()=>{delete SY.st.items[id]})}});
+  lm.forEach(l=>{const s=lsig(l);if(SY.st.logs[l.id]!==s){W.push(wLog(l));A.push(()=>{SY.st.logs[l.id]=s})}});
+  Object.keys(SY.st.logs).forEach(id=>{if(!lm.has(id)){W.push(wDel('logs',id));A.push(()=>{delete SY.st.logs[id]})}});
+  for(let k=0;k<W.length;k+=300){
+    await syPost(syBase()+':commit',{writes:W.slice(k,k+300)});
+    A.slice(k,k+300).forEach(f=>f());syPersist();
+  }
+}
+async function syFetch(col,since){
+  const sq={from:[{collectionId:col}]};
+  if(since)sq.where={fieldFilter:{field:{fieldPath:'updated'},op:'GREATER_THAN',value:{timestampValue:new Date(since).toISOString()}}};
+  const r=await syPost(`${syBase()}/stores/${SY.code}:runQuery`,{structuredQuery:sq});
+  return r.filter(x=>x.document).map(x=>x.document);
+}
+function syApply(col,docs){
+  let ch=false;
+  docs.forEach(d=>{
+    const id=d.name.split('/').pop(),f=d.fields||{},u=dec(f.updated);
+    if(u){const t=Date.parse(u);if(t>SY.st.last[col])SY.st.last[col]=t}
+    const gone=dec(f.deleted)===true;
+    if(col==='items'){
+      const k=items.findIndex(x=>x.id===id);
+      if(gone){if(k>=0){items.splice(k,1);ch=true}delete SY.st.items[id];return}
+      const n={id};IF.forEach(c=>{n[c]=dec(f[c])??(c==='min'?0:'')});
+      const rq=dec(f.qty)||0,o=SY.st.items[id],e=k>=0?items[k]:null;
+      if(!e&&o)return;   // 내가 지운 자재(삭제 전송 전)는 다시 살리지 않음
+      n.qty=r3(rq+(e?r3(e.qty-(o?o.q:0)):0));   // 아직 못 보낸 내 변경분은 유지
+      if(e)Object.assign(e,n);else items.push(n);
+      SY.st.items[id]={s:isig(n),q:rq};ch=true;
+    }else{
+      const k=logs.findIndex(x=>x.id===id);
+      if(gone){if(k>=0){logs.splice(k,1);ch=true}delete SY.st.logs[id];return}
+      if(k<0&&SY.st.logs[id]!==undefined)return;   // 내가 지운 내역(삭제 전송 전)은 다시 살리지 않음
+      const n={id};LF.forEach(c=>{n[c]=dec(f[c])??(c==='qty'?0:'')});
+      if(k<0){logs.push(n);ch=true}
+      SY.st.logs[id]=lsig(n);
+    }
+  });
+  if(ch&&col==='logs')sortLogs();
+  return ch;
+}
+function syStatus(){const e=$('#syncst');if(e)e.textContent=SY.msg}
+async function syncNow(){
+  if(!SYOK||!SY.code||!SY.st.init||SY.busy)return;
+  SY.busy=true;SY.msg='동기화 중…';syStatus();
+  try{
+    let ch=false;
+    for(const col of ['items','logs']){
+      const l=SY.st.last[col],docs=await syFetch(col,l?l-10000:0);
+      if(syApply(col,docs))ch=true;
+    }
+    if(ch){saveLocal();syPersist();render()}
+    await syPush();
+    SY.msg='✅ 동기화됨 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }catch(e){SY.msg='⚠ 연결 안 됨(자동 재시도): '+(e.message||e)}
+  SY.busy=false;syStatus();
+  if(SY.dirty){SY.dirty=false;syncSoon()}
+}
+function syncSoon(ms=800){
+  if(!SYOK||!SY.code||!SY.st.init)return;
+  if(SY.busy){SY.dirty=true;return}
+  clearTimeout(SY.t);SY.t=setTimeout(syncNow,ms);
+}
+async function syConnect(code){
+  code=(code||'').trim();
+  if(!/^[A-Za-z0-9_-]{12,}$/.test(code))return alert('접속 코드는 영문·숫자·-·_ 로 12자 이상이어야 합니다.');
+  SY.code=code;
+  try{
+    const ri=await syFetch('items',0),rl=await syFetch('logs',0);
+    const live=ri.filter(d=>dec((d.fields||{}).deleted)!==true);
+    const msg=live.length
+      ?`이 코드에 공용 데이터가 이미 있습니다(자재 ${live.length}건).\n이 기기의 자재·재고·사용내역은 공용 데이터로 교체됩니다.\n계속할까요?`
+      :'공용 저장소가 비어 있습니다.\n이 기기의 자재·재고·사용내역(샘플 제외)을 올려서 시작합니다.\n계속할까요?';
+    if(!confirm(msg)){SY.code='';return}
+    SY.st=syEmpty();SY.st.init=true;
+    if(live.length){items=[];logs=logs.filter(l=>l.sample)}
+    syApply('items',ri);syApply('logs',rl);
+    localStorage.setItem('syncCode',code);saveLocal();syPersist();render();
+    await syncNow();render();
+  }catch(e){SY.code='';SY.st=syEmpty();alert('연결 실패: '+(e.message||e))}
+}
+function syDisconnect(){
+  if(!confirm('공용 저장 연결을 해제합니다.\n이 기기의 데이터는 그대로 남고, 이후 변경은 공유되지 않습니다.'))return;
+  clearTimeout(SY.t);SY.code='';SY.st=syEmpty();SY.msg='';
+  localStorage.removeItem('syncCode');localStorage.removeItem('syncState');render();
+}
+const syCard=()=>!SYOK
+  ?'<div class="card"><label style="margin-top:0">☁ 공용 저장</label><p class="empty" style="padding:6px 0;text-align:left">아직 설정되지 않았습니다.</p></div>'
+  :SY.code&&SY.st.init
+  ?`<div class="card"><label style="margin-top:0">☁ 공용 저장 연결됨</label><div id="syncst" style="font-size:14px;color:#6b7280;margin:6px 0 10px">${esc(SY.msg)}</div><button class="btn gray" id="syncnow" style="margin:0 0 6px">🔄 지금 동기화</button><button class="btn out" id="syncoff" style="margin:0">연결 해제 (이 기기 데이터는 유지)</button></div>`
+  :`<div class="card"><label style="margin-top:0">☁ 공용 저장 (여러 명이 같은 재고 보기)</label><input id="synccode" placeholder="접속 코드 (12자 이상)" autocapitalize="off" autocomplete="off" style="width:100%;padding:11px;border:1px solid #d1d5db;border-radius:10px;font-size:16px;margin-top:6px"><button class="btn" id="syncon">연결</button></div>`;
+function syBind(){
+  const a=$('#syncon'),b=$('#syncnow'),c=$('#syncoff');
+  if(a)a.onclick=()=>syConnect($('#synccode').value);
+  if(b)b.onclick=()=>{SY.dirty=false;syncNow()};
+  if(c)c.onclick=syDisconnect;
+}
+setInterval(()=>{if(!document.hidden)syncNow()},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
+window.__syncReady=true;
+if(SY.code&&SY.st.init)syncNow();
+
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
