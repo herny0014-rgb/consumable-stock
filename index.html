@@ -77,7 +77,7 @@ const fullName=l=>{const it=items.find(x=>x.id===l.itemId);return l.name+(it&&it
 const rmSamples=()=>{const d={};logs.filter(l=>l.sample===true).forEach(l=>{d[l.itemId]=(d[l.itemId]||0)+(l.type==='in'?-l.qty:l.qty)});items.forEach(i=>{if(d[i.id])i.qty=Math.max(0,Math.round((i.qty+d[i.id])*1000)/1000)});logs=logs.filter(l=>!l.sample)};
 const sortLogs=()=>{logs.sort((a,b)=>(a.date||'')<(b.date||'')?1:(a.date||'')>(b.date||'')?-1:0)};
 let tab='stock', filter='all', zone='yard', cat='all', showIn=false, onlyStock=true;
-const CATS=[[/Pipe BLACK/,'파이프(흑관)'],[/Pipe WHITE/,'파이프(백관)'],[/Pipe STS|Metallic Tube/,'스테인리스 파이프'],[/Pipe (SPPS|STEEL PIPE)/,'압력배관'],[/CONDUIT/,'전선관'],[/^Angle/,'앵글'],[/^Channel/,'채널'],[/^I-Beam/,'I빔'],[/^H-Beam/,'H빔'],[/Metallic Sheet|Plates/,'스테인리스 판재'],[/Expanded/,'익스팬디드메탈'],[/Rectangular Plate/,'철판'],[/Flat Bar/,'평철'],[/Round Bar/,'환봉'],[/^Bolt-Nut/,'볼트·너트'],[/^Washer/,'와셔']];
+const CATS=[[/Pipe BLACK/,'파이프(흑관)'],[/Pipe WHITE/,'파이프(백관)'],[/Pipe STS|Metallic Tube/,'스테인리스 파이프'],[/Pipe (SPPS|STEEL PIPE)/,'압력배관'],[/CONDUIT/,'전선관'],[/^Angle/,'앵글'],[/^Channel/,'잔넬'],[/^I-Beam/,'I빔'],[/^H-Beam/,'H빔'],[/Metallic Sheet|Plates/,'스테인리스 판재'],[/Expanded/,'익스팬디드메탈'],[/Rectangular Plate/,'철판'],[/Flat Bar/,'평철'],[/Round Bar/,'환봉'],[/^Bolt-Nut/,'볼트·너트'],[/^Washer/,'와셔']];
 const catOf=n=>{for(const[r,c]of CATS)if(r.test(n))return c;return '기타'};
 if(!items.length&&!localStorage.getItem('seeded')&&window.DEMO){
   let r=7;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;
@@ -94,6 +94,7 @@ if(window.DEMO&&localStorage.getItem('seeded')&&!localStorage.getItem('seeded7')
   localStorage.setItem('seeded7','1');save();
 }
 items.forEach(i=>{if(!i.cat)i.cat=catOf(i.name)});
+if(items.some(i=>i.cat==='채널')){items.forEach(i=>{if(i.cat==='채널')i.cat='잔넬'});save()}   // 분류 이름 변경(채널→잔넬), 값이 같아도 안전한 반복 실행
 if(!localStorage.getItem('min10')){items.forEach(i=>i.min=10);localStorage.setItem('min10','1');save()}
 if(!localStorage.getItem('zeroed')){items.forEach(i=>i.qty=0);localStorage.setItem('zeroed','1');save()}
 if(!localStorage.getItem('boltmin1000')){items.forEach(i=>{if(/슈와셔|라이너볼트/.test(i.name))i.min=1000});localStorage.setItem('boltmin1000','1');save()}
@@ -372,11 +373,12 @@ function syApply(col,docs){
       const k=items.findIndex(x=>x.id===id);
       if(gone){if(k>=0){items.splice(k,1);ch=true}delete SY.st.items[id];return}
       const n={id};IF.forEach(c=>{n[c]=dec(f[c])??(c==='min'?0:'')});
+      const rawS=isig(n);if(n.cat==='채널')n.cat='잔넬';   // 서버에 옛 이름이 있으면 바꿔서 다시 올림
       const rq=dec(f.qty)||0,o=SY.st.items[id],e=k>=0?items[k]:null;
       if(!e&&o)return;   // 내가 지운 자재(삭제 전송 전)는 다시 살리지 않음
       n.qty=r3(rq+(e?r3(e.qty-(o?o.q:0)):0));   // 아직 못 보낸 내 변경분은 유지
       if(e)Object.assign(e,n);else items.push(n);
-      SY.st.items[id]={s:isig(n),q:rq};ch=true;
+      SY.st.items[id]={s:rawS,q:rq};ch=true;
     }else{
       const k=logs.findIndex(x=>x.id===id);
       if(gone){if(k>=0){logs.splice(k,1);ch=true}delete SY.st.logs[id];return}
