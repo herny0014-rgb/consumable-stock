@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1e5eff">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>컨사이먼트 자재</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#f2f4f8;color:#1a1d24;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;background:#1e5eff;color:#fff;padding:12px 14px;padding-top:calc(12px + env(safe-area-inset-top));z-index:5}
+header h1{margin:0 0 8px;font-size:18px}
+header input{width:100%;padding:10px 12px;border:0;border-radius:10px;font-size:16px}
+.srow{display:flex;gap:6px}.srow select{flex:0 0 40%;min-width:0;padding:10px 6px;border:0;border-radius:10px;font-size:15px;background:#fff}.srow input{flex:1;min-width:0}
+.zones{display:flex;gap:6px;margin-top:10px}.zones button{flex:1;border:0;border-radius:10px;padding:9px 2px;font-size:13px;background:rgba(255,255,255,.2);color:#fff}.zones button.on{background:#fff;color:#1e5eff;font-weight:700}
+.chips{display:flex;gap:6px;margin-top:8px}
+.chip{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:16px;padding:5px 12px;font-size:13px}
+.chip.on{background:#fff;color:#1e5eff;font-weight:600}
+main{padding:10px 12px}
+.card{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.item .nm{font-weight:600}
+.item .sub{font-size:12px;color:#6b7280;margin-top:2px}
+.qty{font-size:20px;font-weight:700;text-align:right;white-space:nowrap}
+.qty small{font-size:12px;font-weight:400;color:#6b7280}
+.low .qty{color:#e02424}
+.badge{display:inline-block;background:#fee2e2;color:#e02424;font-size:11px;border-radius:6px;padding:1px 6px;margin-left:6px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #e5e7eb;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;padding:10px 0;font-size:12px;color:#6b7280}
+nav button b{display:block;font-size:20px}
+nav button.on{color:#1e5eff;font-weight:600}
+.fab{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:#1e5eff;color:#fff;font-size:30px;box-shadow:0 4px 12px rgba(30,94,255,.4);z-index:4}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:10}
+.modal.show{display:flex}
+.sheet{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:16px;max-height:90vh;overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 12px;font-size:17px}
+label{display:block;font-size:12px;color:#6b7280;margin:10px 0 3px}
+.sheet input,.sheet select{width:100%;padding:11px;border:1px solid #d1d5db;border-radius:10px;font-size:16px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{padding:13px;border:0;border-radius:10px;font-size:16px;font-weight:600;background:#1e5eff;color:#fff;width:100%;margin-top:14px}
+.btn.in{background:#0e9f6e}.btn.out{background:#e02424}.btn.gray{background:#e5e7eb;color:#1a1d24}
+.tx{display:flex;justify-content:space-between;font-size:14px}
+.tx .in{color:#0e9f6e;font-weight:700}.tx .out{color:#e02424;font-weight:700}
+.empty{text-align:center;color:#9ca3af;padding:40px 0}
+.stat{display:flex;gap:8px}.stat .card{flex:1;text-align:center}.stat b{font-size:22px;display:block}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="home" role="button" style="cursor:pointer;-webkit-tap-highlight-color:transparent">📦 컨사이먼트 자재</h1>
+  <div class="srow"><select id="catsel"></select><input id="q" type="search" placeholder="🔍 품명 / 코드 검색"></div>
+  <div class="zones" id="zones"><button data-z="yard" class="on">영내</button><button data-z="berth7">7선석</button></div>
+</header>
+<main id="main"></main>
+<button class="fab" id="fab">＋</button>
+<nav>
+  <button data-t="stock" class="on"><b>📋</b>재고</button>
+  <button data-t="log"><b>🔄</b>사용내역</button>
+  <button data-t="more"><b>⚙️</b>설정</button>
+</nav>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script src="data.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
+let items=load('items',[]), logs=load('logs',[]);
+const save=()=>{localStorage.setItem('items',JSON.stringify(items));localStorage.setItem('logs',JSON.stringify(logs))};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const now=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fullName=l=>{const it=items.find(x=>x.id===l.itemId);return l.name+(it&&it.spec?', '+it.spec:'')};
+const rmSamples=()=>{const d={};logs.filter(l=>l.sample===true).forEach(l=>{d[l.itemId]=(d[l.itemId]||0)+(l.type==='in'?-l.qty:l.qty)});items.forEach(i=>{if(d[i.id])i.qty=Math.max(0,Math.round((i.qty+d[i.id])*1000)/1000)});logs=logs.filter(l=>!l.sample)};
+const sortLogs=()=>{logs.sort((a,b)=>(a.date||'')<(b.date||'')?1:(a.date||'')>(b.date||'')?-1:0)};
+let tab='stock', filter='all', zone='yard', cat='all', showIn=false, onlyStock=true;
+const CATS=[[/Pipe BLACK/,'파이프(흑관)'],[/Pipe WHITE/,'파이프(백관)'],[/Pipe STS|Metallic Tube/,'스테인리스 파이프'],[/Pipe (SPPS|STEEL PIPE)/,'압력배관'],[/CONDUIT/,'전선관'],[/^Angle/,'앵글'],[/^Channel/,'채널'],[/^I-Beam/,'I빔'],[/^H-Beam/,'H빔'],[/Metallic Sheet|Plates/,'스테인리스 판재'],[/Expanded/,'익스팬디드메탈'],[/Rectangular Plate/,'철판'],[/Flat Bar/,'평철'],[/Round Bar/,'환봉'],[/^Bolt-Nut/,'볼트·너트'],[/^Washer/,'와셔']];
+const catOf=n=>{for(const[r,c]of CATS)if(r.test(n))return c;return '기타'};
+if(!items.length&&!localStorage.getItem('seeded')&&window.DEMO){
+  let r=7;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  ['yard','berth7'].forEach(z=>DEMO.forEach(([code,name,spec])=>{
+    const min=5, qty=0;
+    items.push({id:uid(),zone:z,code,name,spec,cat:catOf(name),unit:/Sheet|Plate|Expanded/.test(name)?'SH':'EA',qty,min,loc:''});
+  }));
+  localStorage.setItem('seeded','1');localStorage.setItem('seeded7','1');save();
+}
+if(window.DEMO&&localStorage.getItem('seeded')&&!localStorage.getItem('seeded7')){
+  let r=11;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  DEMO.forEach(([code,name,spec])=>{const min=5,qty=0;
+    items.push({id:uid(),zone:'berth7',code,name,spec,cat:catOf(name),unit:/Sheet|Plate|Expanded/.test(name)?'SH':'EA',qty,min,loc:''})});
+  localStorage.setItem('seeded7','1');save();
+}
+items.forEach(i=>{if(!i.cat)i.cat=catOf(i.name)});
+if(!localStorage.getItem('min10')){items.forEach(i=>i.min=10);localStorage.setItem('min10','1');save()}
+if(!localStorage.getItem('zeroed')){items.forEach(i=>i.qty=0);localStorage.setItem('zeroed','1');save()}
+if(!localStorage.getItem('boltmin1000')){items.forEach(i=>{if(/슈와셔|라이너볼트/.test(i.name))i.min=1000});localStorage.setItem('boltmin1000','1');save()}
+if(!localStorage.getItem('bolt1000')){items.forEach(i=>{if(/슈와셔|라이너볼트/.test(i.name))i.qty=1000});localStorage.setItem('bolt1000','1');save()}
+if(!localStorage.getItem('nobolt')){items=items.filter(i=>!/슈와셔|라이너볼트/.test(i.name));localStorage.setItem('nobolt','1');save()}
+if(!localStorage.getItem('min5')){items.forEach(i=>i.min=5);localStorage.setItem('min5','1');save()}
+if(!localStorage.getItem('del4')){const X=['Q2141882','Q2141883','Q4046088','Q4046089'];items=items.filter(i=>!X.includes(i.code));localStorage.setItem('del4','1');save()}
+if(!localStorage.getItem('del4log')){const N=['Pipe CONDUIT','Pipe CONDUIT STEEL','Rectangular Plate 700Lx300Wx4.5T','Rectangular Plate 1000Lx300Wx4.5T'];logs=logs.filter(l=>!N.includes(l.name));localStorage.setItem('del4log','1');save()}
+if(!localStorage.getItem('negfix')){items.forEach(i=>{if(i.qty<0){logs.unshift({id:uid(),zone:i.zone,itemId:i.id,name:i.name,type:'in',qty:-i.qty,memo:'마이너스 재고 보정',date:now()});i.qty=0}});localStorage.setItem('negfix','1');save()}
+items=items.filter(i=>i.zone!=='steel');logs=logs.filter(l=>l.zone!=='steel');
+logs.forEach(l=>{const m=(l.date||'').match(/^(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/);if(m)l.date=m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0')});sortLogs();
+items.forEach(i=>{if(!i.zone)i.zone='yard'});
+// 야드창고 철강 자재 재고 LIST 사진 반영 (1회). 사진에서 수량이 적힌 항목만 입고 처리
+if(!localStorage.getItem('yardlist1214')){
+  const Y={Q4045992:6,Q2115590:1,Q2115587:11,Q2115585:7,Q2115560:10,Q2115644:12,Q2117281:5,Q2115556:1,Q2115554:7};
+  items.forEach(i=>{if(i.zone==='yard'&&Y[i.code]!=null){i.qty=Y[i.code];logs.unshift({id:uid()+i.code,zone:'yard',itemId:i.id,name:i.name,type:'in',qty:Y[i.code],memo:'재고 LIST 반영',date:now()})}});
+  sortLogs();localStorage.setItem('yardlist1214','1');save();
+}
+document.getElementById('home').onclick=()=>location.reload();
+if(!localStorage.getItem('berth7list1214')){
+  const Y={Q4046052:4,Q4046033:3,Q4046032:4,Q2115645:11,Q4046025:1,Q2115556:1,Q2115553:3,Q4045999:1,Q1005813:2,Q1005835:2,Q1005821:2};
+  items.forEach(i=>{if(i.zone==='berth7'&&Y[i.code]!=null){i.qty=Y[i.code];logs.unshift({id:uid()+i.code,zone:'berth7',itemId:i.id,name:i.name,type:'in',qty:Y[i.code],memo:'재고 LIST 반영',date:now()})}});
+  sortLogs();localStorage.setItem('berth7list1214','1');save();
+}
+if(!localStorage.getItem('bolts1214')&&window.DEMO){
+  const B=[["Q1012516", "Bolt-Nut FLAT", "M16xP2x34Sx60L,HEX-NUTx13L,7T,SWRCH4"], ["Q1014244", "Washer ROUND-TYPE", "M16,17Dx28Dx3T,SS275,KS B 1326"], ["Q1014245", "Washer ROUND-TYPE", "18Dx45Dx4T,SS275,KS B 1326"], ["Q1011863", "Bolt-Nut HEX-HD", "M16xP2x38Sx70L,HEX-NUTx13L,10.9T,A"], ["Q1011993", "Bolt-Nut HEX-HD", "M16xP2x38Sx50L,HEX-NUTx13L,10T,RH,"], ["Q1012647", "Bolt-Nut SOCKET", "M16xP2x38Sx45L,HEX HEADx13L,12.9T,"], ["Q1013519", "Bolt-Nut SOCKET", "M16xP2x2Sx50L,12.9T,SCM440,KSB1003"]];
+  ['yard','berth7'].forEach(z=>B.forEach(([code,name,spec])=>{
+    if(items.some(i=>i.zone===z&&(i.code===code||(i.name+'|'+i.spec).toLowerCase()===(name+'|'+spec).toLowerCase())))return;
+    items.push({id:uid(),zone:z,code,name,spec,cat:catOf(name),unit:'EA',qty:0,min:0,loc:''})}));
+  localStorage.setItem('bolts1214','1');save();
+}
+if(!localStorage.getItem('bolts200')){
+  items.forEach(i=>{if(/^(Bolt-Nut|Washer)/.test(i.name)&&i.qty<200){const d=200-i.qty;i.qty=200;logs.unshift({id:uid()+i.code,zone:i.zone,itemId:i.id,name:i.name,type:'in',qty:d,memo:'기본 재고 200',date:now()})}});
+  sortLogs();localStorage.setItem('bolts200','1');save();
+}
+if(!localStorage.getItem('grease1214')&&window.DEMO){
+  const G=DEMO.filter(d=>d[0]==='Q4114267');
+  ['yard','berth7'].forEach(z=>G.forEach(([code,name,spec])=>{
+    if(items.some(i=>i.zone===z&&i.code===code))return;
+    items.push({id:uid(),zone:z,code,name,spec,cat:catOf(name),unit:'EA',qty:0,min:0,loc:''})}));
+  localStorage.setItem('grease1214','1');save();
+}
+if(!localStorage.getItem('grease1214b')){items.forEach(i=>{if(i.code==='Q4114267'){i.name='Auto Grease Cup';i.cat=catOf(i.name)}});logs.forEach(l=>{if(/^Grease Pump/.test(l.name))l.name='Auto Grease Cup'});localStorage.setItem('grease1214b','1');save()}
+const ZN={yard:'영내',berth7:'7선석'};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function render(){
+  const m=$('#main'), q=$('#q').value.trim().toLowerCase();
+  $('#zones').style.display=tab==='more'?'none':'flex';
+  $('#q').parentElement.style.display=tab==='more'?'none':'';
+  $('#catsel').style.display=tab==='stock'?'':'none';
+  $('#fab').style.display=tab==='stock'?'':'none';
+  if(tab==='stock'){
+    let zi=items.filter(i=>i.zone===zone);
+    const top=i=>/^(볼트·너트|와셔)$/.test(i.cat)?0:1;zi=zi.slice().sort((a,b)=>top(a)-top(b));const cats=[...new Set(zi.map(i=>i.cat))];if(cat!=='all'&&!cats.includes(cat))cat='all';
+    let list=zi.filter(i=>cat==='all'||i.cat===cat).filter(i=>!onlyStock||i.qty>0).filter(i=>!q||hit(i,q));
+    $('#catsel').innerHTML=`<option value="all">분류: 전체 (${zi.length})</option>`+cats.map(c=>`<option value="${c}" ${c===cat?'selected':''}>${c} (${zi.filter(i=>i.cat===c).length})</option>`).join('');
+    m.innerHTML=`<div class="stat"><div class="card"><b>${onlyStock?list.length:zi.length}</b>${onlyStock?'재고 있는 품목':'품목'}</div></div><div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button id="stk" style="border:1px solid #d1d5db;background:${onlyStock?'#1e5eff':'#fff'};color:${onlyStock?'#fff':'#374151'};border-radius:16px;padding:8px 14px;font-size:14px">${onlyStock?'✓ 재고 있는 것만':'전체 보기'}</button></div>`+
+    (list.length?list.map(i=>`<div class="card item" data-id="${i.id}">
+      <div><div class="nm" style="word-break:break-word">${esc(i.name)}${i.spec?', '+esc(i.spec):''}</div>
+      <div class="sub"><b>${esc(i.cat)}</b> · ${esc(i.code)} ${i.loc?'· 📍'+esc(i.loc):''}</div></div>
+      <div class="qty">${i.qty}<small> ${esc(i.unit)}</small></div></div>`).join(''):'<div class="empty">'+(onlyStock&&zi.length?'재고가 있는 자재가 없습니다.<br>"전체 보기"를 누르면 모든 자재가 나옵니다.':ZN[zone]+'에 자재가 없습니다.<br>＋ 버튼으로 추가하세요.')+'</div>');
+  }else if(tab==='log'){
+    const list=logs.filter(l=>(l.zone||'yard')===zone).filter(l=>showIn||l.type==='out').filter(l=>!q||fullName(l).toLowerCase().includes(q)||(l.memo||'').toLowerCase().includes(q));
+    m.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px;color:#6b7280"><span>${showIn?'입고+출고':'사용내역'} ${list.length}건</span><button id="tgl" style="border:1px solid #d1d5db;background:#fff;border-radius:14px;padding:5px 12px;font-size:12px">${showIn?'입고 숨기기':'입고도 보기'}</button></div>`+(list.length?list.map(l=>`<div class="card logc" data-lid="${l.id}"><div class="tx"><span style="word-break:break-word;padding-right:8px">${esc(fullName(l))}</span><span class="${l.type==='in'?'in':'out'}">${l.type==='in'?'+':'−'}${l.qty}</span></div>
+      <div class="sub" style="font-size:12px;color:#6b7280">${l.date}${l.memo?' · '+esc(l.memo):''}</div></div>`).join(''):'<div class="empty">내역이 없습니다.</div>');
+  }else{
+    m.innerHTML=`<div class="card"><label style="margin-top:0">📥 목록 가져오기 (txt) → 가져올 탭</label><select id="impz" style="width:100%;padding:11px;border:1px solid #d1d5db;border-radius:10px;font-size:16px"><option value="yard">영내</option><option value="berth7">7선석</option><option value="both">2개 탭 모두 (동일 목록)</option></select><button class="btn gray" id="imp">txt 파일 선택</button><input type="file" id="impf" accept=".txt,.tsv,.csv" hidden></div>
+    <div class="card"><label style="margin-top:0">샘플 사용내역 (정비 작업 기준, 2025-05 ~ 2026-11)</label><button class="btn gray" id="smk" style="margin-top:6px">📅 샘플 내역 생성</button><button class="btn out" id="sdel">🗑 샘플 내역 삭제</button></div>
+    <div class="card"><button class="btn gray" id="neg" style="margin:0">🔎 마이너스 재고 점검 / 0으로 보정</button></div>
+    <div class="card"><button class="btn" id="csv" style="margin:0">📤 재고 엑셀(CSV) 내보내기</button></div>
+    <div class="card"><button class="btn gray" id="csvlog" style="margin:0">📤 사용내역 CSV 내보내기</button></div>
+    <div class="card"><button class="btn gray" id="bk" style="margin:0">💾 백업 파일 저장</button>
+    <button class="btn gray" id="rs">📥 백업 불러오기</button><input type="file" id="file" accept=".json" hidden></div>
+    <div class="card"><button class="btn out" id="clr" style="margin:0">전체 데이터 삭제</button></div>
+    <p class="empty" style="padding:10px">데이터는 이 기기 브라우저에만 저장됩니다.<br>정기적으로 백업하세요.</p>`;
+    $('#impz').value=zone;
+    $('#imp').onclick=()=>$('#impf').click();
+    $('#impf').onchange=async e=>{
+      const sel=$('#impz').value, zs=sel==='both'?['yard','berth7']:[sel], rows=parseList(await e.target.files[0].text());
+      if(!rows.length)return alert('가져올 자재를 찾지 못했습니다. (Q코드가 있는 줄만 인식)');
+      const plan=zs.map(z=>{const have=new Set(items.filter(i=>i.zone===z).map(i=>i.code));return{z,add:rows.filter(r=>!have.has(r.code))}});
+      if(!confirm(plan.map(p=>`${ZN[p.z]}: 신규 ${p.add.length}건`).join('\n')+`\n(인식 ${rows.length}건, 이미 있는 코드는 제외)\n추가할까요?`))return;
+      plan.forEach(p=>items.unshift(...p.add.map(r=>({id:uid(),zone:p.z,cat:catOf(r.name),unit:'EA',qty:0,min:0,loc:'',...r}))));
+      save();alert('추가 완료');tab='stock';document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t==='stock'));render();
+    };
+    $('#smk').onclick=()=>{
+      if(!confirm('25년·26년 정비 작업 내역(안전시설물 제작, 부식부 교체, 배관교체·수정, 단관교체, 프레임 등)을 날짜별로 찾아 샘플 사용내역을 만듭니다.\n※ 실제 기록이 아니며, 현재고는 바뀌지 않습니다.\n(출고 내역만 생성됩니다)\n이미 만든 샘플이 있으면 지우고 다시 만듭니다.\n"샘플 내역 삭제"로 되돌릴 수 있습니다.'))return;
+      rmSamples();
+      const rnd=Math.random,pick=a=>a[Math.floor(rnd()*a.length)],isP=i=>/파이프|압력배관/.test(i.cat),isB=i=>/볼트|와셔/.test(i.cat);
+      let n=0;
+      // 고정 규칙: 핸드레일=흑관 32A / 낙광방지판 교체·부식부=SUS 3T / A·C 설비(A-801, C606 등) 배관=흑관 50A / 그 외 배관=흑관 100A
+      const fixed=(t,memo)=>/hand ?rail|핸드레일/i.test(memo)?'Q4045992':/낙광방지판/.test(memo)&&/부식|교체/.test(memo)?'Q1005813':t==='P'?(/\b[AC]-?\d{3}/.test(memo)?'Q4045994':'Q4045997'):null;
+      (window.JOBS||[]).forEach(([date,t,zc,memo])=>{
+        const z=zc==='b'?'berth7':'yard',fc=fixed(t,memo);let ch;
+        if(fc){const it=items.find(i=>i.zone===z&&i.code===fc);if(!it)return;ch=[it]}
+        else{const zi=items.filter(i=>i.zone===z&&!isP(i)&&!isB(i)&&!/Grease/i.test(i.name));if(!zi.length)return;
+          const cnt=Math.min(zi.length,1+Math.floor(rnd()*2));ch=[];
+          while(ch.length<cnt){const i=pick(zi);if(!ch.includes(i))ch.push(i)}}
+        ch.forEach(i=>{logs.push({id:uid()+n,zone:z,itemId:i.id,name:i.name,type:'out',qty:1+Math.floor(rnd()*5),memo,date,sample:2});n++});
+      });
+      sortLogs();save();alert(n+'건 생성했습니다.');tab='log';document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t==='log'));render();
+    };
+    $('#sdel').onclick=()=>{
+      const c=logs.filter(l=>l.sample).length;
+      if(!c)return alert('삭제할 샘플 내역이 없습니다.');
+      if(!confirm(`샘플 내역 ${c}건을 삭제합니다.\n(샘플 이후 직접 입력한 입출고는 유지됩니다)`))return;
+      rmSamples();save();alert('샘플 내역을 삭제했습니다.');render();
+    };
+    $('#neg').onclick=()=>{
+      const ng=items.filter(i=>i.qty<0);
+      if(!ng.length)return alert('마이너스 재고가 없습니다.');
+      if(!confirm(ng.length+'건이 마이너스입니다.\n\n'+ng.slice(0,10).map(i=>`[${ZN[i.zone]}] ${i.name} ${i.spec.split(',')[0]} : ${i.qty}`).join('\n')+(ng.length>10?'\n...':'')+'\n\n모두 0으로 보정할까요? (입출고내역에 보정 기록이 남습니다)'))return;
+      ng.forEach(i=>{logs.unshift({id:uid(),zone:i.zone,itemId:i.id,name:i.name,type:'in',qty:-i.qty,memo:'마이너스 재고 보정',date:now()});i.qty=0});
+      save();alert(ng.length+'건 보정했습니다.');render();
+    };
+    $('#csv').onclick=()=>dl('재고.csv',toCSV([['구분','코드','품명','규격','단위','현재고','위치'],...items.map(i=>[ZN[i.zone],i.code,i.name,i.spec,i.unit,i.qty,i.loc])]));
+    $('#csvlog').onclick=()=>dl('사용내역.csv',toCSV([['날짜','구분','품명','수량','메모'],...logs.map(l=>[l.date,l.type==='in'?'입고':'출고',l.name,l.qty,l.memo])]));
+    $('#bk').onclick=()=>dl('자재백업.json',JSON.stringify({items,logs}),'application/json');
+    $('#rs').onclick=()=>$('#file').click();
+    $('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!confirm('현재 데이터를 백업 내용으로 교체할까요?'))return;items=d.items||[];logs=d.logs||[];save();render()}catch{alert('올바른 백업 파일이 아닙니다.')}};
+    $('#clr').onclick=()=>{if(confirm('모든 데이터를 삭제할까요?')&&confirm('정말 삭제합니다. 되돌릴 수 없습니다.')){items=[];logs=[];save();render()}};
+  }
+}
+function parseList(t){
+  const out=[];
+  for(const line of t.split(/\r?\n/)){
+    const m=line.match(/(Q\d{5,})[\s\t]+([^\t]+)/); if(!m||/^(Q2141882|Q2141883|Q4046088|Q4046089)$/.test(m[1]))continue;
+    const full=m[2].trim(), k=full.indexOf(',');
+    out.push({code:m[1],name:k<0?full:full.slice(0,k).trim(),spec:k<0?'':full.slice(k+1).trim()});
+  }
+  return out;
+}
+const hit=(i,q)=>{const h=[i.name,i.spec,i.code,i.loc,i.cat,(i.cat||'').replace(/[()]/g,' ')].join(' ').toLowerCase();return q.split(/\s+/).every(t=>h.includes(t))};
+const toCSV=rows=>'﻿'+rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+function dl(name,text,type='text/csv'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+
+function open_(html){$('#sheet').innerHTML=html;$('#modal').classList.add('show')}
+function close_(){$('#modal').classList.remove('show')}
+$('#modal').onclick=e=>{if(e.target.id==='modal')close_()};
+
+function editForm(id){
+  const i=items.find(x=>x.id===id)||{zone,name:'',code:'',spec:'',unit:'EA',qty:0,min:0,loc:''};
+  open_(`<h2>${id?'자재 수정':'자재 추가'}</h2>
+  ${id||!window.DEMO?'':'<label>🔍 자재 검색 (선택하면 아래 칸이 자동 입력)</label><input id="f_find" type="search" placeholder="품명 / 코드 / 규격 검색" autocomplete="off"><div id="f_res" style="max-height:220px;overflow:auto;margin-top:6px"></div>'}
+  <label>구분</label><select id="f_zone"><option value="yard">영내</option><option value="berth7">7선석</option></select>
+  <label>분류</label><input id="f_cat" value="${esc(i.cat||'')}">
+  <label>품명 *</label><input id="f_name" value="${esc(i.name)}">
+  <div class="row"><div><label>코드</label><input id="f_code" value="${esc(i.code)}"></div><div><label>규격</label><input id="f_spec" value="${esc(i.spec)}"></div></div>
+  <div class="row"><div><label>단위</label><input id="f_unit" value="${esc(i.unit)}"></div><div><label>${id?'현재고':'입고수량'}</label><input id="f_qty" type="number" min="0" inputmode="decimal" value="${i.qty}"></div></div>
+  <div class="row"><div><label>보관위치</label><input id="f_loc" value="${esc(id?i.loc:ZN[i.zone||zone])}"></div></div>
+  <button class="btn" id="ok">저장</button>
+  ${id?'<button class="btn out" id="del">삭제</button>':''}<button class="btn gray" id="cx">취소</button>`);
+  $('#f_zone').value=i.zone||zone;
+  if(!id)$('#f_zone').onchange=()=>{const l=$('#f_loc');if(Object.values(ZN).includes(l.value.trim())||!l.value.trim())l.value=ZN[$('#f_zone').value]};
+  $('#cx').onclick=close_;
+  if($('#f_find'))$('#f_find').oninput=()=>{
+    const q=$('#f_find').value.trim().toLowerCase(), r=$('#f_res');
+    if(!q){r.innerHTML='';return}
+    const L=DEMO.map(([code,name,spec])=>({code,name,spec,cat:catOf(name)})).filter(x=>hit(x,q));
+    r.innerHTML=(L.slice(0,30).map((x,k)=>`<div class="card" data-k="${k}" style="margin:0 0 6px;padding:10px;cursor:pointer"><div class="nm" style="word-break:break-word;font-size:14px">${esc(x.name)}${x.spec?', '+esc(x.spec):''}</div><div class="sub"><b>${esc(x.cat)}</b> · ${esc(x.code)}</div></div>`).join('')||'<div class="empty" style="padding:12px 0">검색 결과가 없습니다.</div>')+(L.length>30?'<div class="sub" style="text-align:center;color:#9ca3af">'+L.length+'건 중 30건만 표시 — 검색어를 더 입력하세요</div>':'');
+    r._L=L;
+  };
+  if($('#f_res'))$('#f_res').onclick=e=>{
+    const c=e.target.closest('[data-k]');if(!c)return;const x=$('#f_res')._L[c.dataset.k];
+    $('#f_cat').value=x.cat;$('#f_name').value=x.name;$('#f_code').value=x.code;$('#f_spec').value=x.spec;
+    $('#f_unit').value=/Sheet|Plate|Expanded/.test(x.name)?'SH':'EA';
+    $('#f_find').value='';$('#f_res').innerHTML='';$('#f_qty').focus();
+  };
+  $('#ok').onclick=()=>{
+    const name=$('#f_name').value.trim(); if(!name)return alert('품명을 입력하세요.');
+    const o={zone:$('#f_zone').value,cat:$('#f_cat').value.trim()||catOf(name),name,code:$('#f_code').value.trim(),spec:$('#f_spec').value.trim(),unit:$('#f_unit').value.trim()||'EA',qty:Math.max(0,+$('#f_qty').value||0),loc:$('#f_loc').value.trim()};
+    if(!id&&o.code&&items.some(x=>x.zone===o.zone&&x.code===o.code)&&!confirm('이미 '+ZN[o.zone]+'에 같은 코드의 자재가 있습니다. 그래도 추가할까요?\n(재고만 늘리려면 취소 후 "전체 보기"에서 해당 자재로 입고하세요)'))return;
+    if(id)Object.assign(i,o);else{const n={id:uid(),...o};items.unshift(n);
+      if(n.qty>0)logs.unshift({id:uid()+'n',zone:n.zone,itemId:n.id,name:n.name,type:'in',qty:n.qty,memo:'신규 추가 입고',date:now()});sortLogs()}
+    save();close_();render();
+  };
+  if(id)$('#del').onclick=()=>{if(confirm('이 자재를 삭제할까요?')){items=items.filter(x=>x.id!==id);save();close_();render()}};
+}
+
+function moveForm(id){
+  const i=items.find(x=>x.id===id);
+  open_(`<h2>${esc(i.name)}</h2><div class="sub" style="color:#6b7280;font-size:13px">${esc(i.code)} ${esc(i.spec)} · 현재고 <b>${i.qty} ${esc(i.unit)}</b></div>
+  <label>수량</label><input id="m_qty" type="number" inputmode="decimal" placeholder="0" autofocus>
+  <label>날짜</label><input id="m_date" type="date" value="${now()}">
+  <label>사용처</label><input id="m_memo">
+  <div class="row"><button class="btn in" id="bin">＋ 입고</button><button class="btn out" id="bout">－ 출고</button></div>
+  <div class="row"><button class="btn gray" id="ed">수정</button><button class="btn gray" id="cx">닫기</button></div>`);
+  $('#cx').onclick=close_;
+  $('#ed').onclick=()=>editForm(id);
+  const go=type=>{
+    const q=+$('#m_qty').value; if(!(q>0))return alert('수량을 입력하세요.');
+    if(type==='out'&&q>i.qty)return alert(`현재고(${i.qty})보다 많이 출고할 수 없습니다.`);
+    i.qty=Math.round((i.qty+(type==='in'?q:-q))*1000)/1000;
+    logs.unshift({id:uid(),zone:i.zone,itemId:id,name:i.name,type,qty:q,memo:$('#m_memo').value.trim(),date:$('#m_date').value||now()});sortLogs();
+    save();close_();render();
+  };
+  $('#bin').onclick=()=>go('in');$('#bout').onclick=()=>go('out');
+}
+
+$('#catsel').onchange=e=>{cat=e.target.value;render()};
+function logForm(id){
+  const l=logs.find(x=>x.id===id); if(!l)return;
+  const it=items.find(x=>x.id===l.itemId&&x.zone===l.zone), sign=l.type==='in'?'입고 +':'출고 −';
+  open_(`<h2 style="word-break:break-word">${esc(fullName(l))}</h2><div style="font-size:14px;color:#6b7280">${ZN[l.zone]||''} · ${l.date}<br>${sign}${l.qty}${l.memo?' · '+esc(l.memo):''}</div>
+  ${it&&l.sample!==2?`<button class="btn out" id="ld1">삭제 + 재고 되돌리기<br><small style="font-weight:400">현재고 ${it.qty} → ${Math.round((it.qty+(l.type==='in'?-l.qty:l.qty))*1000)/1000}</small></button>`:(l.sample===2?'':'<div class="empty" style="padding:10px">해당 자재가 삭제되어 재고 되돌리기는 할 수 없습니다.</div>')}
+  <button class="btn gray" id="ld2">내역만 삭제 (재고 그대로)</button><button class="btn gray" id="cx">닫기</button>`);
+  $('#cx').onclick=close_;
+  const rm=()=>{logs=logs.filter(x=>x.id!==id)};
+  if(it&&l.sample!==2)$('#ld1').onclick=()=>{if(!confirm('이 내역을 삭제하고 재고를 되돌릴까요?'))return;it.qty=Math.round((it.qty+(l.type==='in'?-l.qty:l.qty))*1000)/1000;rm();save();close_();render()};
+  $('#ld2').onclick=()=>{if(!confirm('내역만 삭제합니다. 재고는 바뀌지 않습니다.'))return;rm();save();close_();render()};
+}
+$('#main').onclick=e=>{if(e.target.id==='tgl'){showIn=!showIn;return render()}
+  if(e.target.id==='stk'){onlyStock=!onlyStock;return render()}
+  const lc=e.target.closest('.logc');if(lc)return logForm(lc.dataset.lid);const c=e.target.closest('.item');if(c)moveForm(c.dataset.id)};
+$('#fab').onclick=()=>editForm();
+$('#q').oninput=render;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));render()});
+document.querySelectorAll('#zones button').forEach(b=>b.onclick=()=>{zone=b.dataset.z;document.querySelectorAll('#zones button').forEach(x=>x.classList.toggle('on',x===b));render()});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
